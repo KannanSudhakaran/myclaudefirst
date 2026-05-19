@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic Tac Toe</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f0c29;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+    }
+
+    h1 {
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #f093fb, #f5576c, #4facfe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1.5rem;
+      filter: drop-shadow(0 0 20px rgba(240,147,251,0.4));
+    }
+
+    /* Score board */
+    .scoreboard {
+      display: flex;
+      gap: 2rem;
+      margin-bottom: 1.8rem;
+    }
+
+    .score-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 0.7rem 1.6rem;
+      backdrop-filter: blur(10px);
+      min-width: 90px;
+      transition: transform 0.2s;
+    }
+
+    .score-card.active {
+      border-color: rgba(240,147,251,0.5);
+      box-shadow: 0 0 20px rgba(240,147,251,0.25);
+      transform: translateY(-3px);
+    }
+
+    .score-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      opacity: 0.55;
+      margin-bottom: 0.3rem;
+    }
+
+    .score-player { font-size: 1.3rem; font-weight: 700; }
+    .score-x { color: #f5576c; }
+    .score-o { color: #4facfe; }
+    .score-draws { color: #a8edea; }
+
+    .score-number { font-size: 1.6rem; font-weight: 800; }
+
+    /* Status */
+    .status {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      margin-bottom: 1.6rem;
+      height: 1.6rem;
+      opacity: 0.85;
+      transition: opacity 0.3s;
+    }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows: repeat(3, 110px);
+      gap: 12px;
+      margin-bottom: 2rem;
+    }
+
+    .cell {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.12), transparent 70%);
+      pointer-events: none;
+    }
+
+    .cell:hover:not(.taken) {
+      background: rgba(255,255,255,0.12);
+      transform: scale(1.04);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+    }
+
+    .cell.taken { cursor: default; }
+
+    .cell.x-cell {
+      border-color: rgba(245, 87, 108, 0.4);
+      box-shadow: 0 0 24px rgba(245,87,108,0.2);
+    }
+
+    .cell.o-cell {
+      border-color: rgba(79, 172, 254, 0.4);
+      box-shadow: 0 0 24px rgba(79,172,254,0.2);
+    }
+
+    /* Win highlight */
+    .cell.winner {
+      animation: pulse-win 0.8s ease infinite alternate;
+    }
+
+    .cell.winner.x-cell {
+      background: rgba(245,87,108,0.25);
+      border-color: rgba(245,87,108,0.8);
+    }
+
+    .cell.winner.o-cell {
+      background: rgba(79,172,254,0.25);
+      border-color: rgba(79,172,254,0.8);
+    }
+
+    @keyframes pulse-win {
+      from { box-shadow: 0 0 12px rgba(240,147,251,0.4); }
+      to   { box-shadow: 0 0 32px rgba(240,147,251,0.9); }
+    }
+
+    /* SVG marks */
+    .mark {
+      width: 60px;
+      height: 60px;
+      opacity: 0;
+      transform: scale(0.4) rotate(-20deg);
+      animation: pop-in 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    @keyframes pop-in {
+      to { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    .x-mark path { stroke: #f5576c; stroke-width: 8; stroke-linecap: round; }
+    .o-mark circle { stroke: #4facfe; stroke-width: 8; fill: none; }
+
+    /* Buttons */
+    .btn {
+      padding: 0.75rem 2rem;
+      border: none;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(245,87,108,0.45);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(245,87,108,0.6);
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.75);
+      border: 1px solid rgba(255,255,255,0.15);
+      margin-left: 0.8rem;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.14);
+      transform: translateY(-2px);
+    }
+
+    /* Win overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s;
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 28px;
+      padding: 2.5rem 3rem;
+      text-align: center;
+      transform: scale(0.8);
+      transition: transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+    }
+
+    .overlay.show .modal { transform: scale(1); }
+
+    .modal-icon { font-size: 4rem; margin-bottom: 0.5rem; }
+
+    .modal-title {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 0.4rem;
+      background: linear-gradient(90deg, #f093fb, #4facfe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .modal-sub { opacity: 0.6; margin-bottom: 1.8rem; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+
+  <h1>Tic Tac Toe</h1>
+
+  <div class="scoreboard">
+    <div class="score-card active" id="card-x">
+      <div class="score-label">Player</div>
+      <div class="score-player score-x">X</div>
+      <div class="score-number" id="score-x">0</div>
+    </div>
+    <div class="score-card" id="card-draws">
+      <div class="score-label">Draws</div>
+      <div class="score-player score-draws">—</div>
+      <div class="score-number" id="score-d">0</div>
+    </div>
+    <div class="score-card" id="card-o">
+      <div class="score-label">Player</div>
+      <div class="score-player score-o">O</div>
+      <div class="score-number" id="score-o">0</div>
+    </div>
+  </div>
+
+  <div class="status" id="status">Player X's turn</div>
+
+  <div class="board" id="board">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <div>
+    <button class="btn btn-primary" id="restart-btn">New Game</button>
+    <button class="btn btn-secondary" id="reset-score-btn">Reset Score</button>
+  </div>
+
+  <!-- Win/Draw overlay -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modal-icon" id="modal-icon"></div>
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-sub" id="modal-sub"></div>
+      <button class="btn btn-primary" id="play-again-btn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const WINS = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    let board, currentPlayer, gameOver;
+    let scores = { X: 0, O: 0, D: 0 };
+
+    const cells       = document.querySelectorAll('.cell');
+    const statusEl    = document.getElementById('status');
+    const overlay     = document.getElementById('overlay');
+    const modalIcon   = document.getElementById('modal-icon');
+    const modalTitle  = document.getElementById('modal-title');
+    const modalSub    = document.getElementById('modal-sub');
+
+    function xMark() {
+      return `<svg class="mark x-mark" viewBox="0 0 80 80">
+        <path d="M18 18 L62 62 M62 18 L18 62"/>
+      </svg>`;
+    }
+
+    function oMark() {
+      return `<svg class="mark o-mark" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="24"/>
+      </svg>`;
+    }
+
+    function updateTurnIndicator() {
+      document.getElementById('card-x').classList.toggle('active', currentPlayer === 'X');
+      document.getElementById('card-o').classList.toggle('active', currentPlayer === 'O');
+    }
+
+    function initGame() {
+      board = Array(9).fill(null);
+      currentPlayer = 'X';
+      gameOver = false;
+      cells.forEach(c => {
+        c.innerHTML = '';
+        c.className = 'cell';
+      });
+      statusEl.textContent = `Player X's turn`;
+      overlay.classList.remove('show');
+      updateTurnIndicator();
+    }
+
+    function checkWinner() {
+      for (const [a, b, c] of WINS) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { winner: board[a], line: [a, b, c] };
+        }
+      }
+      if (board.every(Boolean)) return { winner: null, line: [] };
+      return null;
+    }
+
+    function updateScoreDisplay() {
+      document.getElementById('score-x').textContent = scores.X;
+      document.getElementById('score-o').textContent = scores.O;
+      document.getElementById('score-d').textContent = scores.D;
+    }
+
+    function showResult(result) {
+      gameOver = true;
+      if (result.winner) {
+        result.line.forEach(i => cells[i].classList.add('winner'));
+        scores[result.winner]++;
+        updateScoreDisplay();
+        const color = result.winner === 'X' ? '#f5576c' : '#4facfe';
+        modalIcon.textContent = result.winner === 'X' ? '🎉' : '🏆';
+        modalTitle.textContent = `Player ${result.winner} Wins!`;
+        modalSub.textContent = 'Incredible move. Play again?';
+        statusEl.textContent = `Player ${result.winner} wins!`;
+      } else {
+        scores.D++;
+        updateScoreDisplay();
+        modalIcon.textContent = '🤝';
+        modalTitle.textContent = "It's a Draw!";
+        modalSub.textContent = 'Evenly matched. Try again!';
+        statusEl.textContent = "It's a draw!";
+      }
+      setTimeout(() => overlay.classList.add('show'), 600);
+    }
+
+    cells.forEach(cell => {
+      cell.addEventListener('click', () => {
+        const idx = +cell.dataset.index;
+        if (gameOver || board[idx]) return;
+
+        board[idx] = currentPlayer;
+        cell.innerHTML = currentPlayer === 'X' ? xMark() : oMark();
+        cell.classList.add('taken', currentPlayer === 'X' ? 'x-cell' : 'o-cell');
+
+        const result = checkWinner();
+        if (result) {
+          showResult(result);
+          return;
+        }
+
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        statusEl.textContent = `Player ${currentPlayer}'s turn`;
+        updateTurnIndicator();
+      });
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', initGame);
+    document.getElementById('play-again-btn').addEventListener('click', initGame);
+    document.getElementById('reset-score-btn').addEventListener('click', () => {
+      scores = { X: 0, O: 0, D: 0 };
+      updateScoreDisplay();
+      initGame();
+    });
+
+    initGame();
+  </script>
+</body>
+</html>
